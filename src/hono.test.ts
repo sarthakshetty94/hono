@@ -2647,6 +2647,53 @@ describe('app.mount()', () => {
       expect(await res.text()).toBe('/foo')
     })
 
+    // https://github.com/honojs/hono/issues/5626
+    it.each([
+      ['/prefix/sub', '/prefix/sub'],
+      ['/prefix', '/prefix'],
+      ['/prefix/', '/prefix/'],
+    ])('Should forward the full path for mount("/") inside route() %s', async (input, expected) => {
+      const child = new Hono()
+      child.mount('/', (req) => new Response(getPath(req)))
+      const app = new Hono()
+      app.route('/prefix', child)
+
+      const res = await app.request(input)
+      expect(res.status).toBe(200)
+      expect(await res.text()).toBe(expected)
+    })
+
+    it('Should forward the full path for mount("/") inside route() with a parameter', async () => {
+      const child = new Hono()
+      child.mount('/', (req) => new Response(getPath(req)))
+      const app = new Hono()
+      app.route('/:tenant', child)
+
+      const res = await app.request('/acme/sub')
+      expect(res.status).toBe(200)
+      expect(await res.text()).toBe('/acme/sub')
+    })
+
+    it('Should strip only the basePath for mount("/") inside route() with basePath()', async () => {
+      const child = new Hono().basePath('/api')
+      child.mount('/', (req) => new Response(getPath(req)))
+      const app = new Hono()
+      app.route('/prefix', child)
+
+      const res = await app.request('/prefix/api/sub')
+      expect(res.status).toBe(200)
+      expect(await res.text()).toBe('/prefix/sub')
+    })
+
+    it('Should still strip the basePath for mount("/") with basePath()', async () => {
+      const app = new Hono().basePath('/prefix')
+      app.mount('/', (req) => new Response(getPath(req)))
+
+      const res = await app.request('/prefix/sub')
+      expect(res.status).toBe(200)
+      expect(await res.text()).toBe('/sub')
+    })
+
     const anotherApp = (req: Request, ...params: unknown[]) => {
       const path = getPath(req)
       if (path === '/') {

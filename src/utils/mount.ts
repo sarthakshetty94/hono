@@ -53,13 +53,18 @@ const getPathPrefixLength = (c: Context, pathPrefix: string, routePath: string):
 export const createMountedRequest = (
   c: Context,
   pathPrefix: string,
-  routePath: string
+  routePath: string,
+  preservePrefix?: string
 ): Request => {
   if (/[^/]\*$/.test(routePath)) {
     throw new Error(`mount(): Wildcard must follow "/" in "${routePath}".`)
   }
   const prefixLength = getPathPrefixLength(c, pathPrefix, routePath)
-  const path = c.req.path.slice(prefixLength) || '/'
+  // A preserved prefix (e.g. an outer route() prefix in front of a root mount)
+  // is forwarded unchanged instead of being stripped.
+  const preservedLength = preservePrefix ? getPathPrefixLength(c, preservePrefix, routePath) : 0
+  const rest = c.req.path.slice(prefixLength)
+  const path = preservedLength ? c.req.path.slice(0, preservedLength) + rest : rest || '/'
   // URL parsing removes dot segments, so the child would not see the path the parent routed.
   if (
     prefixLength > c.req.path.length ||

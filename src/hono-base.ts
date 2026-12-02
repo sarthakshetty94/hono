@@ -385,7 +385,17 @@ class Hono<
         }
     const defaultReplaceRequest = (c: Context): Request => {
       const mountedRoutePath = routePath(c)
-      return createMountedRequest(c, mountedRoutePath.replace(/\/?\*$/, ''), mountedRoutePath)
+      const mountedPrefix = mountedRoutePath.replace(/\/?\*$/, '')
+      // A root mount (`mount('/')`) mounts the handler at the app's own root,
+      // so only the app's own basePath is stripped: an outer route() prefix is
+      // part of the forwarded path, as it was before the 4.13.18 mount-path fix.
+      const ownPrefix = mergePath(this._basePath, path).replace(/\/$/, '')
+      const basePrefix = this._basePath.replace(/\/$/, '')
+      if (ownPrefix === basePrefix && mountedPrefix.endsWith(ownPrefix)) {
+        const preservePrefix = mountedPrefix.slice(0, mountedPrefix.length - ownPrefix.length)
+        return createMountedRequest(c, mountedPrefix, mountedRoutePath, preservePrefix)
+      }
+      return createMountedRequest(c, mountedPrefix, mountedRoutePath)
     }
 
     const handler: MiddlewareHandler = async (c, next) => {
